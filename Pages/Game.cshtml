@@ -1,0 +1,20 @@
+@page "/game"
+@model WebAppDmitration.Pages.GameModel
+@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+@{ Layout = null; }
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<base href="/">
+<title>Е-ША-ЧОК</title>
+<link rel="stylesheet" href="css/bootstrap.min.css">
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+<component type="typeof(WebAppDmitration.Components.GameBoard)" render-mode="Server" />
+<div id="blazor-error-ui" style="display:none">Связь потеряна. <a href="/game">Начать заново</a></div>
+<script src="js/game.js"></script>
+<script src="_framework/blazor.server.js"></script>
+</body></html>

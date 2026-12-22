@@ -1,0 +1,133 @@
+@namespace WebAppDmitration.Components
+@using Microsoft.AspNetCore.Components.Web
+@using WebAppDmitration.Models
+
+<main class="game-container">
+<div class="game-frame">
+<div class="game-screen">
+<header class="game-header">
+    <strong>Е-<em>ША</em>-ЧОК</strong>
+    <button class="btn btn-outline-light" @onclick="Open">Настройки</button>
+</header>
+<section class="game-scene">
+    <div class="scoreline">
+        <div class="score user">ТЫ <b>@game.playerWins</b></div>
+        <div class="round">РАУНД @game.round.ToString("00")</div>
+        <div class="score bot"><b>@game.botWins</b> БОТ</div>
+    </div>
+    <h1 id="game-message" aria-live="polite">@game.result</h1>
+    @if (game.playerMove is int p && game.GetComputerMove() is int c)
+    {
+        <div class="game-controls" @key="game.round">
+            <div class="piece tone0"><small>ТВОЙ ХОД</small>@game.moves[p]</div>
+            <div class="piece tone1"><small>ХОД БОТА</small>@game.moves[c]</div>
+        </div>
+        <button class="btn btn-light" @onclick="Next">Следующий раунд</button>
+    }
+    else
+    {
+        <p>Бот уже сделал свой выбор. Чем ответишь?</p>
+        <div class="game-controls" @key="game.round">
+            @for(int i = 0; i < game.moves.Count; i++)
+            {
+                int index = i;
+                <button class="piece tone@(i%3)" @onclick="() => game.Play(index)">
+                    <small>@((i + 1).ToString("00"))</small>
+                    @game.moves[index]
+                </button>
+            }
+        </div>
+    }
+</section>
+<footer @key="game.round" tabindex="0" aria-label="Проверка хода">
+    <div class="hash"><b>HMAC-SHA256</b> <code>@game.tag</code></div>
+    @if (game.GetComputerMove() is int bot)
+    {
+        <form class="check" data-name="@game.moves[bot]" data-tag="@game.tag">
+            <div class="reveal">Ключ раунда <code>@game.GetKey()</code></div>
+            <div class="entry">
+                <input class="form-control" aria-label="Секретный ключ" placeholder="Вставь ключ раунда" autocomplete="off" spellcheck="false" />
+                <button type="button" class="btn btn-outline-light" data-fill>Подставить</button>
+                <button class="btn btn-light" type="submit">Проверить</button>
+            </div>
+            <output aria-live="polite"></output>
+        </form>
+    }
+</footer>
+</div></div></main>
+
+@if (editing)
+{
+    <div class="veil">
+    <section class="editor" role="dialog" aria-modal="true" aria-label="Настройки">
+        <h2>Настройки ходов</h2>
+        <p>Перетащи строку на другую, чтобы поменять их местами. Каждый ход побеждает половину остальных перед ним по кругу.</p>
+        @for (int i = 0; i < draft.Count; i++)
+        {
+            int n = i;
+            <div class="move" draggable="true" @ondragstart="() => dragged = n"
+                 ondragover="event.preventDefault()" @ondrop:preventDefault @ondrop="() => Swap(dragged,n)"
+                 @ondragend="() => dragged = -1">
+                @(n + 1).
+                <input class="form-control" aria-label="Ход @(n+1)" @bind="draft[n]" @bind:event="oninput"/>
+                <button disabled="@(n==0)" @onclick="() => Swap(n,n-1)">Вверх</button>
+                <button disabled="@(n==draft.Count-1)" @onclick="() => Swap(n,n+1)">Вниз</button>
+                <button aria-label="Удалить" @onclick="() => draft.RemoveAt(n)">Удалить</button>
+            </div>
+        }
+        <button class="pill" @onclick="Add">+ Добавить ход</button>
+        <p class="mt-3">Ходов: @(draft.Count). Нужно нечётное число от трёх. Названия должны быть разными и непустыми.</p>
+        <div class="d-flex flex-wrap gap-2">
+            <button class="pill" @onclick="() => editing=false">Отмена</button>
+            <button class="pill dark" disabled="@(!IsValid())" @onclick="Apply">Применить и начать раунд</button>
+        </div>
+    </section>
+    </div>
+}
+
+@code {
+    private readonly Game game = new();
+    private List<string> draft = new();
+    private bool editing;
+    private int dragged = -1;
+
+    private void Open()
+    {
+        draft = new(game.moves);
+        editing = true;
+        dragged = -1;
+    }
+
+    private void Swap(int a, int b)
+    {
+        if (a >= 0 && b >= 0 && a < draft.Count && b < draft.Count)
+            Game.SwapMoves(draft, a, b);
+        dragged = -1;
+    }
+
+    private void Add()
+    {
+        string[] first = { "Wild", "Golden", "Cosmic", "Frosty", "Lucky", "Silent", "Flying", "Royal", "Mighty", "Sleepy" };
+        string[] last = { "Dumpling", "Samurai", "Volcano", "Raccoon", "Tram", "Cactus", "Dragon", "Falcon", "Wizard", "Penguin" };
+        string name = first[Random.Shared.Next(first.Length)] + " " + last[Random.Shared.Next(last.Length)];
+        string candidate = name;
+        for (int i = 2; draft.Contains(candidate, StringComparer.OrdinalIgnoreCase); i++)
+            candidate = $"{name} {i}";
+        draft.Add(candidate);
+    }
+
+    private bool IsValid() => draft.Count >= 3 && draft.Count % 2 == 1
+        && !draft.Any(string.IsNullOrWhiteSpace)
+        && draft.Select(x => x.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() == draft.Count;
+
+    private void Apply()
+    {
+        if (!IsValid() || !game.TryApply(draft)) return;
+        editing = false;
+    }
+
+    private void Next()
+    {
+        game.StartRound();
+    }
+}
